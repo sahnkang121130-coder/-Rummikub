@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RK 루미큐브</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-felt: #0b241d;
+      --tile-bg: #fbf7ec;
+      --tile-border: #d8ccb2;
+      --c-R: #dc2626;
+      --c-B: #2563eb;
+      --c-K: #111827;
+      --c-O: #ea580c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 15%, #164236 0%, var(--bg-felt) 65%, #071712 100%);
+      color: #f3f7f5;
+      font-family: 'Noto Sans KR', 'Inter', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    .hidden {
+      display: none !important;
+      pointer-events: none !important;
+      visibility: hidden !important;
+    }
+
+    .modal-backdrop {
+      display: none;
+      pointer-events: none;
+      visibility: hidden;
+    }
+    .modal-backdrop.open {
+      display: flex;
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    .scroll-y {
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    }
+    .scroll-x {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+    }
+
+    .rk-tile {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 46px;
+      height: 62px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #fffdf7 0%, var(--tile-bg) 72%, #efe5cf 100%);
+      border: 1.5px solid var(--tile-border);
+      box-shadow: 0 3px 0 #b8a888, 0 5px 10px rgba(0, 0, 0, 0.35);
+      font-weight: 900;
+      line-height: 1;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    @media (min-width: 768px) {
+      .rk-tile {
+        width: 52px;
+        height: 70px;
+        border-radius: 10px;
+      }
+    }
+    .rk-tile:hover { transform: translateY(-3px); }
+    .rk-tile.selected {
+      transform: translateY(-8px);
+      border-color: #f5c451;
+      box-shadow: 0 6px 0 #b4851d, 0 0 0 2px rgba(245, 196, 81, 0.65), 0 12px 18px rgba(0, 0, 0, 0.45);
+    }
+    .rk-tile.hl-prev { box-shadow: 0 3px 0 #b8a888, 0 0 0 2.5px #38bdf8; }
+    .rk-tile.hl-curr { box-shadow: 0 3px 0 #b8a888, 0 0 0 2.5px #facc15; }
+    .rk-tile.color-R { color: var(--c-R); }
+    .rk-tile.color-B { color: var(--c-B); }
+    .rk-tile.color-K { color: var(--c-K); }
+    .rk-tile.color-O { color: var(--c-O); }
+    .rk-tile.color-J { color: #9333ea; }
+
+    .rk-tile-num { font-size: 21px; letter-spacing: -0.04em; }
+    @media (min-width: 768px) { .rk-tile-num { font-size: 24px; } }
+    .rk-tile-sub { font-size: 9px; font-weight: 700; opacity: 0.72; margin-top: 2px; }
+
+    .rk-set {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: rgba(6, 20, 16, 0.55);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+    }
+    .rk-set.targeted {
+      border-color: #f5c451;
+      background: rgba(245, 196, 81, 0.16);
+      box-shadow: 0 0 0 2px rgba(245, 196, 81, 0.35);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 196, 81, 0.45); }
+      50% { transform: scale(1.03); box-shadow: 0 0 24px 4px rgba(245, 196, 81, 0.25); }
+    }
+    .lottery-spin { animation: pulseGlow 0.55s infinite ease-in-out; }
+
+    .end-banner {
+      background: linear-gradient(135deg, rgba(245, 196, 81, 0.96), rgba(217, 119, 6, 0.96));
+      color: #141106;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+  </style>
+</head>
+<body class="flex flex-col">
+  <!-- 상단 고정 헤더 -->
+  <header id="app-header" class="h-14 shrink-0 px-3 md:px-5 flex items-center justify-between gap-2 bg-[#071914]/90 border-b border-white/10 backdrop-blur z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="btn-home" type="button" data-action="go-home" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-amber-400/15 border border-amber-300/40 hover:bg-amber-400/25 transition font-black tracking-tight text-amber-300 shrink-0">
+        <span class="text-base leading-none">RK</span>
+      </button>
+      <span id="header-view-label" class="text-xs md:text-sm font-bold text-emerald-100/90 truncate">로비</span>
+    </div>
+
+    <div class="flex items-center gap-1.5 md:gap-2.5 shrink-0">
+      <div id="header-timer" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950 border border-emerald-400/40 text-xs font-extrabold tabular-nums text-emerald-200">
+        <span>⏱</span>
+        <span id="timer-value">60</span>s
+      </div>
+
+      <button id="btn-rules" type="button" data-action="open-rules" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition">
+        규칙
+      </button>
+
+      <button id="btn-profile" type="button" data-action="open-profile" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition max-w-[220px]">
+        <span id="header-nickname" class="truncate">플레이어</span>
+        <span id="header-record" class="hidden sm:inline text-[11px] text-amber-300 font-extrabold whitespace-nowrap">0승 0무 0패</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 뷰 컨테이너 -->
+  <main class="relative flex-1 min-h-0 w-full overflow-hidden">
+    <!-- 1. 로비 -->
+    <section id="view-lobby" class="h-full w-full scroll-y p-3 md:p-6">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6">
+        <!-- AI 대전 -->
+        <div class="lg:col-span-5 rounded-2xl bg-[#0e2a22]/90 border border-white/15 p-4 md:p-5 flex flex-col justify-between gap-4 shadow-xl">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300 bg-amber-400/10 border border-amber-300/30 px-2.5 py-0.5 rounded-full">로컬 대전</span>
+              <span id="conn-badge" class="text-[11px] font-bold text-emerald-300">RTDB 연결 대기</span>
+            </div>
+            <h1 class="text-xl md:text-2xl font-black text-white">AI 대전</h1>
+            <p class="text-xs md:text-sm text-emerald-100/75 mt-1">
+              인원수를 선택하면 턴 순서 추첨 후 바로 시작합니다. 60초 턴 타이머와 되돌리기 스냅샷을 지원합니다.
+            </p>
+
+            <div class="mt-4">
+              <label class="block text-xs font-bold text-emerald-200/80 mb-2">참가 인원</label>
+              <div class="grid grid-cols-3 gap-2" id="ai-count-group">
+                <button type="button" data-action="select-ai-count" data-count="2" class="ai-count-btn py-2.5 rounded-xl font-black text-sm border border-white/20 bg-white/5 text-white hover:bg-white/15 transition">2인</button>
+                <button type="button" data-action="select-ai-count" data-count="3" class="ai-count-btn py-2.5 rounded-xl font-black text-sm border border-white/20 bg-white/5 text-white hover:bg-white/15 transition">3인</button>
+                <button type="button" data-action="select-ai-count" data-count="4" class="ai-count-btn py-2.5 rounded-xl font-black text-sm border border-amber-300 bg-amber-400/20 text-amber-200 transition">4인</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-start-ai" type="button" data-action="start-ai-game" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 font-black text-sm md:text-base shadow-lg transition">
+            AI 대전 시작
+          </button>
+        </div>
+
+        <!-- 멀티플레이 방 -->
+        <div class="lg:col-span-7 rounded-2xl bg-[#0e2a22]/90 border border-white/15 p-4 md:p-5 flex flex-col gap-4 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300 bg-sky-400/10 border border-sky-300/30 px-2.5 py-0.5 rounded-full">멀티플레이</span>
+              <h2 class="text-xl md:text-2xl font-black text-white mt-1">온라인 방 (2·3·4인)</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="inline-flex rounded-xl bg-black/35 border border-white/15 p-0.5" id="online-max-seats-group">
+                <button type="button" data-action="select-online-max-seats" data-max-seats="2" class="online-seat-btn px-2.5 py-1.5 rounded-lg text-xs font-black text-white/75 hover:text-white transition">2인</button>
+                <button type="button" data-action="select-online-max-seats" data-max-seats="3" class="online-seat-btn px-2.5 py-1.5 rounded-lg text-xs font-black text-white/75 hover:text-white transition">3인</button>
+                <button type="button" data-action="select-online-max-seats" data-max-seats="4" class="online-seat-btn px-2.5 py-1.5 rounded-lg text-xs font-black bg-sky-500/30 border border-sky-300/50 text-sky-100 transition">4인</button>
+              </div>
+              <button id="btn-create-room" type="button" data-action="create-online-room" class="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs md:text-sm transition">
+                방 생성
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="room-code-input" type="text" maxlength="8" placeholder="방 코드 입력 (예: RK7A2B)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-black/35 border border-white/20 text-sm font-bold uppercase tracking-widest text-white placeholder:text-white/40 focus:outline-none focus:border-sky-400" />
+            <button id="btn-join-room" type="button" data-action="join-online-room" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 font-extrabold text-sm text-white transition">
+              코드 입장
+            </button>
+          </div>
+
+          <div id="online-room-panel" class="rounded-xl bg-black/30 border border-white/10 p-3.5 flex-1 flex flex-col justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="text-xs text-emerald-200/70">현재 방 코드</span>
+                <span id="room-code-display" class="px-2.5 py-0.5 rounded-lg bg-amber-400/20 border border-amber-300/40 text-amber-200 font-black tracking-widest text-sm">-</span>
+                <span id="room-mode-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/80">대기 중</span>
+              </div>
+              <button id="btn-leave-room" type="button" data-action="leave-online-room" class="text-xs font-bold text-rose-300 hover:text-rose-200">방 나가기</button>
+            </div>
+
+            <div id="room-seats-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-2">
+                <button id="btn-toggle-ready" type="button" data-action="toggle-ready" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-extrabold text-xs md:text-sm transition" title="대기실에서 내 시작 준비 상태를 켜고 끕니다">
+                  준비 토글
+                </button>
+                <button id="btn-fill-ai" type="button" data-action="fill-ai-seats" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 font-bold text-xs transition">
+                  빈 좌석 AI 채우기
+                </button>
+              </div>
+              <button id="btn-start-online" type="button" data-action="start-online-game" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs md:text-sm transition">
+                방장 시작
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 턴 순서 추첨 -->
+    <section id="view-lottery" class="hidden h-full w-full flex flex-col items-center justify-center p-4">
+      <div class="w-full max-w-2xl rounded-3xl bg-[#0d271f]/95 border border-amber-300/35 p-6 md:p-8 text-center shadow-2xl">
+        <span class="inline-block px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-amber-300 text-xs font-extrabold mb-2">TURN LOTTERY</span>
+        <h2 class="text-2xl md:text-3xl font-black text-white">턴 순서 추첨</h2>
+        <p id="lottery-status" class="text-sm text-emerald-100/80 mt-1">각 플레이어가 뽑은 숫자가 높을수록 먼저 시작합니다.</p>
+        <div id="lottery-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6"></div>
+        <button id="btn-skip-lottery" type="button" data-action="skip-lottery" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-sm font-bold text-white transition">
+          바로 시작
+        </button>
+      </div>
+    </section>
+
+    <!-- 3. 게임 플레이 -->
+    <section id="view-game" class="hidden h-full w-full flex flex-col overflow-hidden">
+      <div class="shrink-0 px-2.5 md:px-4 py-2 bg-[#081c16]/85 border-b border-white/10 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 font-extrabold shrink-0">직전 턴</span>
+            <span id="last-turn-summary" class="text-emerald-100/90 truncate">게임이 시작되었습니다.</span>
+          </div>
+          <div class="flex items-center gap-3 shrink-0 text-[11px] font-bold">
+            <span class="flex items-center gap-1 text-sky-300"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block"></span>직전 등록</span>
+            <span class="flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></span>이번 등록</span>
+            <span id="pouch-count-badge" class="text-emerald-200 tabular-nums">주머니: 0</span>
+          </div>
+        </div>
+        <div id="players-strip" class="flex items-center gap-2 scroll-x pb-0.5"></div>
+      </div>
+
+      <div class="relative flex-1 min-h-0 w-full scroll-y p-3 md:p-4">
+        <div id="game-end-banner" class="hidden sticky top-1 z-20 mx-auto mb-3 max-w-xl px-5 py-2.5 rounded-2xl end-banner font-black text-center text-base md:text-lg shadow-2xl flex items-center justify-between gap-3">
+          <span id="game-end-text">승리!</span>
+          <button id="btn-open-standings" type="button" data-action="open-standings" class="px-3 py-1 rounded-xl bg-slate-950/90 text-amber-300 text-xs font-black">순위표 보기</button>
+        </div>
+        <div id="table-sets" class="min-h-full flex flex-wrap content-start items-start gap-2.5 md:gap-3"></div>
+      </div>
+
+      <div class="shrink-0 px-2.5 md:px-4 py-2 bg-[#071813]/95 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
+          <button id="btn-play-selected" type="button" data-action="play-selected" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs md:text-sm transition">선택 등록</button>
+          <button id="btn-add-to-set" type="button" data-action="add-to-target-set" class="px-3 py-2 rounded-xl bg-sky-400/20 hover:bg-sky-400/30 border border-sky-300/40 text-sky-200 font-extrabold text-xs md:text-sm transition">선택 세트에 추가</button>
+          <button id="btn-clear-selection" type="button" data-action="clear-selection" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white/85 font-bold text-xs transition">선택 해제</button>
+          <button id="btn-undo-turn" type="button" data-action="undo-turn" class="px-2.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs transition">되돌리기</button>
+        </div>
+        <div class="flex items-center gap-1.5 md:gap-2">
+          <button id="btn-draw-pass" type="button" data-action="draw-or-pass" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs md:text-sm transition">드로우 / 패스</button>
+          <button id="btn-confirm-turn" type="button" data-action="confirm-turn" class="px-3.5 py-2 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-black text-xs md:text-sm transition">등록 확정</button>
+          <button id="btn-surrender" type="button" data-action="surrender-game" class="px-2.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-bold text-xs transition">기권</button>
+        </div>
+      </div>
+
+      <div class="shrink-0 h-32 md:h-36 px-3 md:px-4 py-2 bg-[#05120e] border-t border-amber-300/25 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span id="my-meld-badge" class="px-2 py-0.5 rounded-md bg-white/10 text-emerald-200 font-bold">최초 30점 필요</span>
+            <span id="my-rack-count" class="text-white/75 font-bold tabular-nums">내 패: 0장</span>
+            <span id="target-set-label" class="text-amber-300/90 font-bold">대상 세트: 없음</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-sort-color" type="button" data-action="sort-color" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold">색상 정렬</button>
+            <button id="btn-sort-number" type="button" data-action="sort-number" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold">숫자 정렬</button>
+          </div>
+        </div>
+        <div id="my-rack" class="flex-1 min-h-0 flex items-center gap-2 scroll-x px-1"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 모달: 규칙 -->
+  <div id="modal-rules" class="modal-backdrop fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[82dvh] flex flex-col rounded-2xl bg-[#0e2a22] border border-white/20 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-lg font-black text-amber-300">루미큐브 공식 규칙</h3>
+        <button type="button" data-action="close-modal" data-modal="modal-rules" class="text-white/70 hover:text-white font-black text-lg">✕</button>
+      </div>
+      <div class="p-5 scroll-y space-y-3 text-sm text-emerald-50/90 leading-relaxed">
+        <p><strong class="text-amber-300">1. 타일 구성:</strong> R/B/K/O 4색 1~13 × 2세트(104장) + 조커 2장 = 총 106장. 각 14장 시작.</p>
+        <p><strong class="text-amber-300">2. 유효 세트:</strong> 그룹(같은 숫자, 다른 색 3~4장), 런(같은 색, 연속 숫자 3장 이상, 13-1 순환 금지). 조커 단독 세트 불가.</p>
+        <p><strong class="text-amber-300">3. 최초 등록:</strong> 30점 이상이며 기존 세트와 섞지 않습니다.</p>
+        <p><strong class="text-amber-300">4. 벌점 및 기권:</strong> 미등록 +100점, 조커 30점, 기권 200점(3·4인 멀티플레이는 기권 좌석을 AI로 대체해 계속 진행).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 프로필 -->
+  <div id="modal-profile" class="modal-backdrop fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#0e2a22] border border-white/20 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-lg font-black text-white">프로필 & 전적</h3>
+        <button type="button" data-action="close-modal" data-modal="modal-profile" class="text-white/70 hover:text-white font-black text-lg">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="rounded-xl bg-black/30 border border-white/10 p-3.5 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-emerald-200/70">기기 ID</div>
+            <div id="profile-device-id" class="text-sm font-mono font-bold text-amber-300">RK-...</div>
+          </div>
+          <div class="text-right">
+            <div class="text-[11px] text-emerald-200/70">누적 전적</div>
+            <div id="profile-record" class="text-sm font-black text-white">0승 0무 0패</div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-emerald-200/80 mb-1.5">닉네임 변경</label>
+          <input id="nickname-input" type="text" maxlength="16" class="w-full px-3.5 py-2.5 rounded-xl bg-black/40 border border-white/20 text-sm font-bold text-white focus:outline-none focus:border-amber-400" />
+          <div class="mt-2 flex items-center justify-between gap-2">
+            <span id="nickname-status" class="text-xs font-bold text-emerald-300">중복 확인 필요</span>
+            <button id="btn-random-nick" type="button" data-action="random-nickname" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">랜덤 발급</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button id="btn-check-nick" type="button" data-action="check-nickname" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm transition">중복 확인</button>
+          <button id="save-nickname-btn" type="button" data-action="save-nickname" disabled class="flex-1 py-2.5 rounded-xl bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm transition">변경 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 순위표 -->
+  <div id="modal-standings" class="modal-backdrop fixed inset-0 z-50 bg-black/70 backdrop-blur-sm items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#0e2a22] border border-amber-300/35 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+        <h3 class="text-lg font-black text-amber-300">게임 순위표</h3>
+        <button type="button" data-action="close-modal" data-modal="modal-standings" class="text-white/70 hover:text-white font-black text-lg">✕</button>
+      </div>
+      <div id="standings-body" class="p-5 space-y-2.5 max-h-[60dvh] scroll-y"></div>
+      <div class="px-5 py-3.5 border-t border-white/10 flex justify-end gap-2">
+        <button type="button" data-action="go-home" class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm">로비로 이동</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 pointer-events-none w-[92vw] max-w-md"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if (window.__RK_BOOTED__) return;
+
+      const FIREBASE_CONFIG = Object.freeze({
+        apiKey: 'AIzaSyDummyKeyForRuleB2D99',
+        authDomain: 'rule-b2d99.firebaseapp.com',
+        storageBucket: 'rule-b2d99.appspot.com',
+        messagingSenderId: '000000000000',
+        appId: '1:000000000000:web:ruleb2d99',
+        measurementId: 'G-RULEB2D99',
+        projectId: 'rule-b2d99',
+        databaseURL: 'https://rule-b2d99-default-rtdb.firebaseio.com'
+      });
+
+      const memoryStorage = new Map();
+      const storage = {
+        get(k) {
+          try { return window.localStorage.getItem(k); }
+          catch (_) { return memoryStorage.has(k) ? memoryStorage.get(k) : null; }
+        },
+        set(k, v) {
+          try { window.localStorage.setItem(k, v); }
+          catch (_) { memoryStorage.set(k, v); }
+        }
+      };
+
+      const STORAGE_KEYS = {
+        deviceId: 'rk_device_id_v3',
+        profile: 'rk_profile_v3',
+        recentNicks: 'rk_recent_nicks_v3',
+        localRooms: 'rk_local_rooms_v3'
+      };
+
+      const ADJECTIVES = ['빛나는', '고요한', '날렵한', '단단한', '명랑한', '영리한', '은은한', '용감한', '푸른', '황금'];
+      const NOUNS = ['여우', '학', '호랑이', '사슴', '거북이', '매', '돌고래', '곰', '다람쥐', '제비'];
+      const SUFFIXES = ['', '단', '왕', '별', '숲', '7', '9', 'X'];
+      const COLORS = ['R', 'B', 'K', 'O'];
+      const COLOR_LABELS = { R: '빨강', B: '파랑', K: '검정', O: '주황', J: '조커' };
+
+      const appState = {
+        view: 'lobby',
+        deviceId: '',
+        profile: { nickname: '', wins: 0, draws: 0, losses: 0 },
+        aiCount: 4,
+        onlineMaxSeats: 4,
+        nickCheck: { status: 'idle', checkedValue: '' },
+        online: {
+          connected: false,
+          roomCode: '',
+          room: null,
+          pollId: null,
+          lotteryTransitioned: false,
+          gameStartedForSeed: null
+        },
+        lotteryRolls: [],
+        lotteryTimer: null,
+        game: null,
+        timer: { remaining: 60, intervalId: null },
+        selectedTileIds: new Set(),
+        targetSetId: null
+      };
+
+      function showToast(msg, type) {
+        const box = document.getElementById('toast-container');
+        if (!box) return;
+        const el = document.createElement('div');
+        const cls = {
+          info: 'bg-slate-900/95 border-white/20 text-white',
+          success: 'bg-emerald-900/95 border-emerald-400/50 text-emerald-100',
+          warn: 'bg-amber-900/95 border-amber-400/50 text-amber-100',
+          error: 'bg-rose-950/95 border-rose-400/60 text-rose-100'
+        }[type || 'info'];
+        el.className = 'px-4 py-2.5 rounded-xl border text-xs md:text-sm font-bold shadow-xl transition-opacity duration-300 ' + cls;
+        el.textContent = String(msg || '');
+        box.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      function randomCode(len) {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+        return out;
+      }
+
+      function generateDeviceId() {
+        let num = '0000';
+        while (num === '0000') {
+          num = String(Math.floor(1000 + Math.random() * 9000));
+        }
+        return 'RK-' + num;
+      }
+
+      function generateKoreanNickname() {
+        let recent = [];
+        try { recent = JSON.parse(storage.get(STORAGE_KEYS.recentNicks) || '[]'); }
+        catch (_) { recent = []; }
+        let candidate = '';
+        for (let i = 0; i < 20; i++) {
+          const adj = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
+          const noun = NOUNS[Math.floor(Math.random() * NOUNS.length)];
+          const suf = SUFFIXES[Math.floor(Math.random() * SUFFIXES.length)];
+          candidate = adj + noun + suf;
+          if (!recent.includes(candidate)) break;
+        }
+        recent.push(candidate);
+        if (recent.length > 12) recent = recent.slice(-12);
+        storage.set(STORAGE_KEYS.recentNicks, JSON.stringify(recent));
+        return candidate;
+      }
+
+      function persistProfile() {
+        storage.set(STORAGE_KEYS.profile, JSON.stringify(appState.profile));
+      }
+
+      function syncProfileUI() {
+        const p = appState.profile;
+        const rec = p.wins + '승 ' + p.draws + '무 ' + p.losses + '패';
+        const hNick = document.getElementById('header-nickname');
+        const hRec = document.getElementById('header-record');
+        const pDev = document.getElementById('profile-device-id');
+        const pRec = document.getElementById('profile-record');
+        if (hNick) hNick.textContent = p.nickname;
+        if (hRec) hRec.textContent = rec;
+        if (pDev) pDev.textContent = appState.deviceId;
+        if (pRec) pRec.textContent = rec;
+      }
+
+      function initAccount() {
+        let devId = storage.get(STORAGE_KEYS.deviceId);
+        if (!devId || devId === 'RK-0000') {
+          devId = generateDeviceId();
+          storage.set(STORAGE_KEYS.deviceId, devId);
+        }
+        appState.deviceId = devId;
+
+        let parsed = null;
+        try { parsed = JSON.parse(storage.get(STORAGE_KEYS.profile) || 'null'); }
+        catch (_) { parsed = null; }
+
+        const nick = (parsed && typeof parsed.nickname === 'string' && parsed.nickname.trim())
+          ? parsed.nickname.trim()
+          : generateKoreanNickname();
+
+        appState.profile = {
+          nickname: nick,
+          wins: Number(parsed && parsed.wins) || 0,
+          draws: Number(parsed && parsed.draws) || 0,
+          losses: Number(parsed && parsed.losses) || 0
+        };
+        persistProfile();
+        syncProfileUI();
+      }
+
+      function setNickCheckState(status, message) {
+        appState.nickCheck.status = status;
+        const statusEl = document.getElementById('nickname-status');
+        const saveBtn = document.getElementById('save-nickname-btn');
+        if (statusEl) {
+          statusEl.textContent = message;
+          statusEl.className = 'text-xs font-bold ' + ({
+            idle: 'text-amber-300',
+            checking: 'text-sky-300',
+            verified: 'text-emerald-300',
+            error: 'text-rose-300'
+          }[status] || 'text-emerald-300');
+        }
+        if (saveBtn) {
+          saveBtn.disabled = status !== 'verified';
+        }
+      }
+
+      function getLocalRooms() {
+        try { return JSON.parse(storage.get(STORAGE_KEYS.localRooms) || '{}') || {}; }
+        catch (_) { return {}; }
+      }
+
+      function saveLocalRooms(rooms) {
+        storage.set(STORAGE_KEYS.localRooms, JSON.stringify(rooms));
+      }
+
+      async function rtdbFetch(path, options) {
+        const base = FIREBASE_CONFIG.databaseURL.replace(/\/+$/, '');
+        const url = base + '/' + String(path).replace(/^\/+/, '') + '.json';
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3500);
+        try {
+          const res = await fetch(url, Object.assign({ signal: controller.signal }, options || {}));
+          if (!res.ok) throw new Error('RTDB HTTP ' + res.status);
+          appState.online.connected = true;
+          const badge = document.getElementById('conn-badge');
+          if (badge) badge.textContent = 'RTDB 연결됨';
+          return await res.json();
+        } catch (err) {
+          appState.online.connected = false;
+          const badge = document.getElementById('conn-badge');
+          if (badge) badge.textContent = '로컬 폴백 모드';
+          throw err;
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      function createDefaultRoom(code, maxSeats) {
+        const count = Math.min(4, Math.max(2, Number(maxSeats) || 4));
+        const seats = [];
+        for (let i = 0; i < count; i++) {
+          seats.push({
+            index: i,
+            deviceId: i === 0 ? appState.deviceId : null,
+            name: i === 0 ? appState.profile.nickname : '빈 좌석',
+            isAI: false,
+            aiReplaced: false,
+            ready: i === 0
+          });
+        }
+        return {
+          code,
+          maxSeats: count,
+          hostId: appState.deviceId,
+          status: 'waiting',
+          turnOrder: null,
+          lotterySeed: null,
+          lotteryStartedAt: null,
+          seats
+        };
+      }
+
+      function seededRandom(seed) {
+        let s = (Number(seed) || 1) >>> 0;
+        return function () {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
+
+      function buildSyncedTurnOrder(seats, seed) {
+        const rng = seededRandom(seed);
+        const active = seats
+          .filter((s) => s.deviceId || s.isAI)
+          .map((s) => ({
+            seatIndex: s.index,
+            deviceId: s.deviceId || null,
+            name: s.name,
+            isAI: Boolean(s.isAI),
+            aiReplaced: Boolean(s.aiReplaced),
+            roll: Math.floor(rng() * 13) + 1
+          }));
+        if (active.length < 2) {
+          active.push({
+            seatIndex: active.length,
+            deviceId: null,
+            name: 'AI 2',
+            isAI: true,
+            aiReplaced: false,
+            roll: Math.floor(rng() * 13) + 1
+          });
+        }
+        for (let i = active.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = active[i]; active[i] = active[j]; active[j] = tmp;
+        }
+        active.sort((a, b) => b.roll - a.roll);
+        return active;
+      }
+
+      function stopRoomSubscription() {
+        if (appState.online.pollId) {
+          clearInterval(appState.online.pollId);
+          appState.online.pollId = null;
+        }
+      }
+
+      async function handleRemoteRoomUpdate(room) {
+        if (!room || !room.code) return;
+        const prevStatus = appState.online.room ? appState.online.room.status : 'waiting';
+        appState.online.room = room;
+        appState.online.roomCode = room.code;
+        const localRooms = getLocalRooms();
+        localRooms[room.code] = room;
+        saveLocalRooms(localRooms);
+        renderRoomUI();
+
+        if (room.status === 'lottery' && Array.isArray(room.turnOrder) && room.turnOrder.length >= 2) {
+          const seedKey = String(room.lotterySeed || '');
+          if (!appState.online.lotteryTransitioned || appState.online.gameStartedForSeed !== seedKey) {
+            appState.online.lotteryTransitioned = true;
+            startLottery(room.turnOrder, {
+              synced: true,
+              seed: room.lotterySeed,
+              onComplete: async () => {
+                if (appState.game && appState.online.gameStartedForSeed === seedKey) return;
+                appState.online.gameStartedForSeed = seedKey;
+                initGameFromLottery(room.turnOrder);
+                if (room.hostId === appState.deviceId && room.status !== 'playing') {
+                  room.status = 'playing';
+                  await persistRoom(room, { skipBroadcast: false });
+                }
+              }
+            });
+          }
+        } else if (room.status === 'playing' && Array.isArray(room.turnOrder) && room.turnOrder.length >= 2) {
+          const seedKey = String(room.lotterySeed || '');
+          if (!appState.game && appState.online.gameStartedForSeed !== seedKey) {
+            appState.online.gameStartedForSeed = seedKey;
+            initGameFromLottery(room.turnOrder);
+          } else if (appState.game && prevStatus === 'waiting') {
+            renderGame();
+          }
+        }
+      }
+
+      function startRoomSubscription(code) {
+        stopRoomSubscription();
+        appState.online.pollId = setInterval(async () => {
+          if (!appState.online.roomCode || appState.online.roomCode !== code) return;
+          try {
+            const remote = await rtdbFetch('rooms/' + code, { method: 'GET' });
+            if (remote) await handleRemoteRoomUpdate(remote);
+          } catch (_) {
+            const local = getLocalRooms()[code];
+            if (local) await handleRemoteRoomUpdate(local);
+          }
+        }, 1200);
+      }
+
+      async function persistRoom(room, opts) {
+        appState.online.room = room;
+        appState.online.roomCode = room.code;
+        const localRooms = getLocalRooms();
+        localRooms[room.code] = room;
+        saveLocalRooms(localRooms);
+        renderRoomUI();
+        if (opts && opts.skipBroadcast) return;
+        try {
+          await rtdbFetch('rooms/' + room.code, { method: 'PUT', body: JSON.stringify(room) });
+        } catch (_) {}
+      }
+
+      async function checkNicknameDuplicate(nickname) {
+        try {
+          const data = await rtdbFetch('nicknames/' + encodeURIComponent(nickname), { method: 'GET' });
+          if (data && data.deviceId && data.deviceId !== appState.deviceId) {
+            return { available: false, reason: '이미 사용 중인 닉네임입니다.' };
+          }
+          return { available: true, reason: '사용 가능한 닉네임입니다. (중복 확인 완료)' };
+        } catch (_) {
+          return { available: true, reason: '폴백 확인 완료: 사용 가능' };
+        }
+      }
+
+      async function reserveNicknameInRTDB(nickname) {
+        try {
+          await rtdbFetch('nicknames/' + encodeURIComponent(nickname), {
+            method: 'PUT',
+            body: JSON.stringify({ deviceId: appState.deviceId, updatedAt: Date.now() })
+          });
+        } catch (_) {}
+      }
+
+      function switchView(viewName) {
+        appState.view = viewName;
+        const views = {
+          lobby: { id: 'view-lobby', label: '로비' },
+          lottery: { id: 'view-lottery', label: '턴 순서 추첨' },
+          game: { id: 'view-game', label: '게임 플레이' }
+        };
+        Object.keys(views).forEach((k) => {
+          const el = document.getElementById(views[k].id);
+          if (el) el.classList.toggle('hidden', k !== viewName);
+        });
+        const label = document.getElementById('header-view-label');
+        if (label && views[viewName]) label.textContent = views[viewName].label;
+
+        const timerBadge = document.getElementById('header-timer');
+        if (timerBadge) {
+          timerBadge.classList.toggle('hidden', viewName !== 'game');
+          timerBadge.classList.toggle('flex', viewName === 'game');
+        }
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      }
+
+      function renderRoomUI() {
+        const room = appState.online.room;
+        const codeEl = document.getElementById('room-code-display');
+        const modeEl = document.getElementById('room-mode-badge');
+        const gridEl = document.getElementById('room-seats-grid');
+        if (!gridEl) return;
+
+        if (!room) {
+          if (codeEl) codeEl.textContent = '-';
+          if (modeEl) modeEl.textContent = '대기 중';
+          gridEl.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2.5';
+          gridEl.innerHTML = [0, 1, 2, 3].map((i) =>
+            '<div class="rounded-xl bg-white/5 border border-white/10 p-3 text-center">' +
+              '<div class="text-[11px] text-white/50">좌석 ' + (i + 1) + '</div>' +
+              '<div class="text-xs font-bold text-white/70 mt-1">방 생성 또는 입장</div>' +
+            '</div>'
+          ).join('');
+          return;
+        }
+
+        const maxSeats = room.maxSeats || room.seats.length || 4;
+        if (codeEl) codeEl.textContent = room.code;
+        if (modeEl) modeEl.textContent = maxSeats + '인 · ' + (room.status === 'playing' ? '게임 중' : '대기 중');
+        gridEl.className = maxSeats === 2
+          ? 'grid grid-cols-2 gap-2.5'
+          : (maxSeats === 3 ? 'grid grid-cols-1 sm:grid-cols-3 gap-2.5' : 'grid grid-cols-2 sm:grid-cols-4 gap-2.5');
+
+        gridEl.innerHTML = room.seats.map((seat) => {
+          const isMe = seat.deviceId === appState.deviceId;
+          const occupied = Boolean(seat.deviceId || seat.isAI);
+          const aiBadge = seat.aiReplaced
+            ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200 font-extrabold">AI 대체</span>'
+            : (seat.isAI ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-white/75 font-bold">AI</span>' : '');
+          return (
+            '<div class="rounded-xl ' + (isMe ? 'bg-amber-400/15 border-amber-300/50' : 'bg-white/5 border-white/15') + ' border p-2.5 flex flex-col justify-between gap-2">' +
+              '<div>' +
+                '<div class="flex items-center justify-between text-[10px]">' +
+                  '<span class="text-white/60 font-bold">좌석 ' + (seat.index + 1) + '</span>' +
+                  '<span class="' + (seat.ready ? 'text-emerald-300' : 'text-white/40') + ' font-extrabold">' + (occupied ? (seat.ready ? '준비됨' : '대기') : '빈자리') + '</span>' +
+                '</div>' +
+                '<div class="text-xs font-black text-white truncate mt-1 flex items-center gap-1">' + seat.name + aiBadge + '</div>' +
+              '</div>' +
+              '<button type="button" data-action="reserve-seat" data-seat="' + seat.index + '" class="w-full py-1.5 rounded-lg ' + (isMe ? 'bg-white/15 text-white' : 'bg-sky-500/25 hover:bg-sky-500/40 text-sky-200') + ' text-[11px] font-bold transition">' +
+                (isMe ? '내 좌석' : '좌석 예약') +
+              '</button>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      // 공식 규칙 엔진
+      function shuffleArray(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function createDeck() {
+        const tiles = [];
+        let seq = 1;
+        for (let set = 0; set < 2; set++) {
+          for (let c = 0; c < COLORS.length; c++) {
+            for (let num = 1; num <= 13; num++) {
+              tiles.push({ id: 't_' + (seq++), color: COLORS[c], number: num, isJoker: false });
+            }
+          }
+        }
+        tiles.push({ id: 't_' + (seq++), color: 'J', number: 0, isJoker: true });
+        tiles.push({ id: 't_' + (seq++), color: 'J', number: 0, isJoker: true });
+        return shuffleArray(tiles);
+      }
+
+      function evaluateSet(tiles) {
+        if (!Array.isArray(tiles) || tiles.length < 3) {
+          return { valid: false, points: 0, reason: '3장 이상 필요합니다.' };
+        }
+        const jokers = tiles.filter((t) => t.isJoker);
+        const normals = tiles.filter((t) => !t.isJoker);
+        if (normals.length === 0) {
+          return { valid: false, points: 0, reason: '조커 단독 세트는 불가합니다.' };
+        }
+
+        if (tiles.length <= 4) {
+          const num = normals[0].number;
+          const colors = new Set(normals.map((t) => t.color));
+          if (normals.every((t) => t.number === num) && colors.size === normals.length && normals.length + jokers.length === tiles.length) {
+            return { valid: true, type: 'group', points: tiles.length * num };
+          }
+        }
+
+        const color = normals[0].color;
+        if (normals.every((t) => t.color === color)) {
+          const nums = normals.map((t) => t.number).sort((a, b) => a - b);
+          for (let i = 1; i < nums.length; i++) {
+            if (nums[i] === nums[i - 1]) return { valid: false, points: 0, reason: '런에 중복 숫자가 있습니다.' };
+          }
+          if (nums[nums.length - 1] - nums[0] + 1 === tiles.length && nums[0] >= 1 && nums[nums.length - 1] <= 13) {
+            let pts = 0;
+            for (let n = nums[0]; n <= nums[nums.length - 1]; n++) pts += n;
+            return { valid: true, type: 'run', points: pts };
+          }
+        }
+        return { valid: false, points: 0, reason: '유효하지 않은 그룹 또는 런입니다.' };
+      }
+
+      function calcPenalty(player) {
+        if (player.surrendered) return 200;
+        let sum = 0;
+        player.rack.forEach((t) => {
+          sum += t.isJoker ? 30 : t.number;
+        });
+        if (!player.hasMelded) sum += 100;
+        return sum;
+      }
+
+      function startLottery(playersMeta, syncOpts) {
+        switchView('lottery');
+        const cardsEl = document.getElementById('lottery-cards');
+        const statusEl = document.getElementById('lottery-status');
+        const rolls = playersMeta.map((p, idx) => Object.assign({}, p, {
+          roll: typeof p.roll === 'number' ? p.roll : (Math.floor(Math.random() * 13) + 1),
+          orderIndex: idx
+        }));
+        appState.lotteryRolls = rolls;
+
+        let ticks = 0;
+        const draw = (spinning) => {
+          if (!cardsEl) return;
+          cardsEl.innerHTML = rolls.map((r, i) =>
+            '<div class="rounded-2xl bg-black/35 border border-amber-300/35 p-4 ' + (spinning ? 'lottery-spin' : '') + '">' +
+              '<div class="text-[10px] font-black text-amber-300/80 mb-0.5">' + (i + 1) + '순위</div>' +
+              '<div class="text-xs font-bold text-emerald-200 truncate">' + r.name + '</div>' +
+              '<div class="text-3xl font-black text-amber-300 my-2 tabular-nums">' + (spinning ? (Math.floor(Math.random() * 13) + 1) : r.roll) + '</div>' +
+              '<div class="text-[10px] text-white/60">' + (r.isAI ? 'AI' : '인간') + '</div>' +
+            '</div>'
+          ).join('');
+        };
+
+        draw(true);
+        if (appState.lotteryTimer) clearInterval(appState.lotteryTimer);
+        appState.lotteryTimer = setInterval(() => {
+          ticks += 1;
+          if (ticks >= 8) {
+            clearInterval(appState.lotteryTimer);
+            appState.lotteryTimer = null;
+            draw(false);
+            if (statusEl) statusEl.textContent = rolls[0].name + ' 선공! 잠시 후 시작합니다.';
+            setTimeout(() => {
+              if (appState.view !== 'lottery') return;
+              if (syncOpts && typeof syncOpts.onComplete === 'function') {
+                syncOpts.onComplete();
+              } else {
+                initGameFromLottery(appState.lotteryRolls);
+              }
+            }, 700);
+          } else {
+            draw(true);
+          }
+        }, 120);
+      }
+
+      function initGameFromLottery(orderedPlayers) {
+        if (appState.lotteryTimer) clearInterval(appState.lotteryTimer);
+        const deck = createDeck();
+        const players = orderedPlayers.map((meta, idx) => ({
+          id: 'p_' + idx,
+          seatIndex: typeof meta.seatIndex === 'number' ? meta.seatIndex : idx,
+          deviceId: meta.deviceId || null,
+          name: meta.name,
+          isAI: Boolean(meta.isAI),
+          isHuman: !meta.isAI,
+          aiReplaced: false,
+          rack: deck.splice(0, 14),
+          hasMelded: false,
+          surrendered: false
+        }));
+
+        appState.game = {
+          players: players,
+          pouch: deck,
+          tableSets: [],
+          turnIndex: 0,
+          consecutivePasses: 0,
+          lastTurnSummary: '게임이 시작되었습니다.',
+          prevMeldedTileIds: new Set(),
+          currMeldedTileIds: new Set(),
+          turnSnapshot: null,
+          turnMeldedPoints: 0,
+          turnPlayedAny: false,
+          finished: false,
+          standings: null
+        };
+        appState.selectedTileIds.clear();
+        appState.targetSetId = null;
+
+        const banner = document.getElementById('game-end-banner');
+        if (banner) banner.classList.add('hidden');
+
+        saveTurnSnapshot();
+        switchView('game');
+        renderGame();
+        startTurnTimer();
+        maybeRunAITurn();
+      }
+
+      function saveTurnSnapshot() {
+        const g = appState.game;
+        if (!g) return;
+        g.turnSnapshot = {
+          players: g.players.map((p) => ({
+            rack: p.rack.map((t) => Object.assign({}, t)),
+            hasMelded: p.hasMelded,
+            surrendered: p.surrendered,
+            isAI: p.isAI,
+            isHuman: p.isHuman,
+            aiReplaced: p.aiReplaced,
+            name: p.name
+          })),
+          pouch: g.pouch.map((t) => Object.assign({}, t)),
+          tableSets: g.tableSets.map((s) => ({ id: s.id, tiles: s.tiles.map((t) => Object.assign({}, t)) }))
+        };
+        g.turnMeldedPoints = 0;
+        g.turnPlayedAny = false;
+        g.currMeldedTileIds = new Set();
+      }
+
+      function restoreTurnSnapshot() {
+        const g = appState.game;
+        if (!g || !g.turnSnapshot) return;
+        const snap = g.turnSnapshot;
+        g.players.forEach((p, idx) => {
+          const sp = snap.players[idx];
+          if (!sp) return;
+          p.rack = sp.rack.map((t) => Object.assign({}, t));
+          p.hasMelded = sp.hasMelded;
+          p.surrendered = sp.surrendered;
+          p.isAI = sp.isAI;
+          p.isHuman = sp.isHuman;
+          p.aiReplaced = sp.aiReplaced;
+          p.name = sp.name;
+        });
+        g.pouch = snap.pouch.map((t) => Object.assign({}, t));
+        g.tableSets = snap.tableSets.map((s) => ({ id: s.id, tiles: s.tiles.map((t) => Object.assign({}, t)) }));
+        g.turnMeldedPoints = 0;
+        g.turnPlayedAny = false;
+        g.currMeldedTileIds = new Set();
+        appState.selectedTileIds.clear();
+      }
+
+      function stopTurnTimer() {
+        if (appState.timer.intervalId) {
+          clearInterval(appState.timer.intervalId);
+          appState.timer.intervalId = null;
+        }
+      }
+
+      function updateTimerUI() {
+        const el = document.getElementById('timer-value');
+        if (el) el.textContent = String(Math.max(0, appState.timer.remaining));
+      }
+
+      function startTurnTimer() {
+        stopTurnTimer();
+        appState.timer.remaining = 60;
+        updateTimerUI();
+        appState.timer.intervalId = setInterval(() => {
+          const g = appState.game;
+          if (!g || g.finished) { stopTurnTimer(); return; }
+          appState.timer.remaining -= 1;
+          updateTimerUI();
+          if (appState.timer.remaining <= 0) {
+            const cur = g.players[g.turnIndex];
+            restoreTurnSnapshot();
+            if (g.pouch.length > 0) cur.rack.push(g.pouch.pop());
+            g.consecutivePasses += 1;
+            g.lastTurnSummary = cur.name + ' 시간 초과 → 자동 드로우';
+            showToast(cur.name + ' 시간 초과로 자동 드로우되었습니다.', 'warn');
+            advanceTurn();
+          }
+        }, 1000);
+      }
+
+      function renderStandingsModal() {
+        const body = document.getElementById('standings-body');
+        const g = appState.game;
+        if (!body || !g || !g.standings) return;
+        body.innerHTML = g.standings.map((r, i) => {
+          const aiTag = r.aiReplaced
+            ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200">AI 대체</span>'
+            : (r.isAI ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70">AI</span>' : '');
+          const penaltyText = r.penalty === -1000 ? '우승' : (r.surrendered ? '기권(200점)' : '벌점 ' + r.penalty);
+          return (
+            '<div class="flex items-center justify-between rounded-xl bg-black/35 border border-white/10 px-3.5 py-2.5">' +
+              '<div class="flex items-center gap-2.5">' +
+                '<span class="w-6 h-6 rounded-full bg-amber-400/20 text-amber-300 font-black text-xs flex items-center justify-center">' + (i + 1) + '</span>' +
+                '<div>' +
+                  '<div class="text-sm font-black text-white">' + r.name + aiTag + '</div>' +
+                  '<div class="text-[11px] text-white/60">' + (r.surrendered ? '기권(200점)' : '남은 패 ' + r.rackCount + '장') + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="text-xs font-extrabold text-amber-300 tabular-nums">' + penaltyText + '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function finishGame(winnerId, reason, isDraw, winners) {
+        const g = appState.game;
+        if (!g || g.finished) return;
+        g.finished = true;
+        stopTurnTimer();
+
+        const rows = g.players.map((p) => ({
+          id: p.id,
+          name: p.name,
+          isHuman: Boolean(p.isHuman && !p.aiReplaced),
+          isAI: Boolean(p.isAI),
+          aiReplaced: Boolean(p.aiReplaced),
+          surrendered: Boolean(p.surrendered),
+          rackCount: p.rack.length,
+          penalty: (!isDraw && p.id === winnerId) ? -1000 : (p.surrendered ? 200 : calcPenalty(p))
+        })).sort((a, b) => a.penalty - b.penalty);
+
+        g.standings = rows;
+        const banner = document.getElementById('game-end-banner');
+        const bannerText = document.getElementById('game-end-text');
+        if (banner && bannerText) {
+          bannerText.textContent = isDraw
+            ? '무승부! (' + winners.map((w) => w.name).join(', ') + ')'
+            : '승리! ' + rows[0].name + ' (' + reason + ')';
+          banner.classList.remove('hidden');
+        }
+
+        const humanRow = rows.find((r) => r.isHuman);
+        if (humanRow) {
+          if (isDraw && winners.some((w) => w.id === humanRow.id)) appState.profile.draws += 1;
+          else if (!isDraw && humanRow.id === winnerId) appState.profile.wins += 1;
+          else appState.profile.losses += 1;
+          persistProfile();
+          syncProfileUI();
+        }
+        renderStandingsModal();
+        openModal('modal-standings');
+      }
+
+      function advanceTurn() {
+        const g = appState.game;
+        if (!g || g.finished) return;
+
+        const alive = g.players.filter((p) => !p.surrendered);
+        if (g.players.length === 2 && alive.length === 1) {
+          finishGame(alive[0].id, '상대 기권 승리', false, [alive[0]]);
+          return;
+        }
+
+        const zeroWinner = g.players.find((p) => !p.surrendered && p.rack.length === 0);
+        if (zeroWinner) {
+          finishGame(zeroWinner.id, '손패 소진 승리', false, [zeroWinner]);
+          return;
+        }
+
+        if (g.pouch.length === 0 && g.consecutivePasses >= alive.length * 2) {
+          const scored = g.players.map((p) => ({ p: p, pen: calcPenalty(p) })).sort((a, b) => a.pen - b.pen);
+          const minPen = scored[0].pen;
+          const winners = scored.filter((x) => x.pen === minPen).map((x) => x.p);
+          finishGame(winners[0].id, '벌점 ' + minPen + '점', winners.length > 1, winners);
+          return;
+        }
+
+        g.prevMeldedTileIds = new Set(g.currMeldedTileIds);
+        let next = (g.turnIndex + 1) % g.players.length;
+        let guard = 0;
+        while (g.players[next].surrendered && !g.players[next].isAI && guard < g.players.length) {
+          next = (next + 1) % g.players.length;
+          guard++;
+        }
+        g.turnIndex = next;
+        saveTurnSnapshot();
+        renderGame();
+        startTurnTimer();
+        maybeRunAITurn();
+      }
+
+      function maybeRunAITurn() {
+        const g = appState.game;
+        if (!g || g.finished) return;
+        const cur = g.players[g.turnIndex];
+        if (!cur || !cur.isAI || cur.surrendered) return;
+
+        setTimeout(() => {
+          if (!appState.game || appState.game.finished || appState.game.turnIndex !== g.turnIndex) return;
+          let melded = false;
+          let pts = 0;
+          const byNum = new Map();
+          cur.rack.forEach((t) => {
+            if (t.isJoker) return;
+            if (!byNum.has(t.number)) byNum.set(t.number, []);
+            byNum.get(t.number).push(t);
+          });
+          for (const entry of byNum.entries()) {
+            const num = entry[0];
+            const list = entry[1];
+            const picked = [];
+            const seen = new Set();
+            for (let i = 0; i < list.length && picked.length < 3; i++) {
+              if (!seen.has(list[i].color)) {
+                seen.add(list[i].color);
+                picked.push(list[i]);
+              }
+            }
+            if (picked.length === 3 && (cur.hasMelded || num * 3 >= 30)) {
+              const ids = new Set(picked.map((x) => x.id));
+              cur.rack = cur.rack.filter((x) => !ids.has(x.id));
+              g.tableSets.push({ id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), tiles: picked });
+              picked.forEach((x) => g.currMeldedTileIds.add(x.id));
+              melded = true;
+              pts = num * 3;
+              break;
+            }
+          }
+          if (melded) {
+            cur.hasMelded = true;
+            g.consecutivePasses = 0;
+            g.lastTurnSummary = cur.name + '이(가) ' + pts + '점 세트 등록';
+          } else {
+            if (g.pouch.length > 0) cur.rack.push(g.pouch.pop());
+            g.consecutivePasses += 1;
+            g.lastTurnSummary = cur.name + ' 드로우';
+          }
+          renderGame();
+          advanceTurn();
+        }, 650);
+      }
+
+      function renderTileHTML(tile) {
+        const g = appState.game;
+        const hl = g && g.currMeldedTileIds.has(tile.id) ? 'hl-curr' : (g && g.prevMeldedTileIds.has(tile.id) ? 'hl-prev' : '');
+        const sel = appState.selectedTileIds.has(tile.id) ? 'selected' : '';
+        return (
+          '<button type="button" data-action="toggle-tile" data-tile-id="' + tile.id + '" class="rk-tile color-' + tile.color + ' ' + hl + ' ' + sel + '">' +
+            '<span class="rk-tile-num">' + (tile.isJoker ? '★' : tile.number) + '</span>' +
+            '<span class="rk-tile-sub">' + (tile.isJoker ? 'JOKER' : COLOR_LABELS[tile.color]) + '</span>' +
+          '</button>'
+        );
+      }
+
+      function renderGame() {
+        const g = appState.game;
+        if (!g) return;
+        document.getElementById('last-turn-summary').textContent = g.lastTurnSummary || '-';
+        document.getElementById('pouch-count-badge').textContent = '주머니: ' + g.pouch.length;
+
+        document.getElementById('players-strip').innerHTML = g.players.map((p, i) => {
+          const active = i === g.turnIndex && !p.surrendered;
+          const aiBadge = p.aiReplaced
+            ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-200">AI 대체</span>'
+            : (p.isAI ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70">AI</span>' : '');
+          const surBadge = p.surrendered ? '<span class="text-[10px] text-rose-300 font-black">기권(200점)</span>' : '';
+          return (
+            '<div class="px-3 py-1.5 rounded-xl border ' + (active ? 'bg-amber-400/20 border-amber-300 text-amber-200' : 'bg-white/5 border-white/10 text-white/75') + ' text-xs font-bold flex items-center gap-1.5 shrink-0">' +
+              '<span>' + p.name + '</span>' + aiBadge +
+              '<span class="px-1.5 py-0.5 rounded bg-black/35 tabular-nums">' + p.rack.length + '장</span>' +
+              (p.hasMelded ? '<span class="text-[10px] text-emerald-300">등록완</span>' : '') + surBadge +
+            '</div>'
+          );
+        }).join('');
+
+        const setsEl = document.getElementById('table-sets');
+        if (g.tableSets.length === 0) {
+          setsEl.innerHTML = '<div class="w-full h-32 rounded-2xl border-2 border-dashed border-white/15 flex items-center justify-center text-xs md:text-sm text-white/45 font-bold">테이블이 비어 있습니다. 30점 이상 세트를 등록해 보세요.</div>';
+        } else {
+          setsEl.innerHTML = g.tableSets.map((s, idx) =>
+            '<div data-action="select-target-set" data-set-id="' + s.id + '" class="rk-set ' + (appState.targetSetId === s.id ? 'targeted' : '') + '">' +
+              '<span class="text-[10px] font-black text-white/40 px-1">#' + (idx + 1) + '</span>' +
+              s.tiles.map(renderTileHTML).join('') +
+            '</div>'
+          ).join('');
+        }
+
+        const human = g.players.find((p) => p.isHuman) || g.players[0];
+        document.getElementById('my-meld-badge').textContent = human.hasMelded ? '최초 등록 완료' : '최초 30점 필요';
+        document.getElementById('my-rack-count').textContent = '내 패: ' + human.rack.length + '장';
+        const tIdx = g.tableSets.findIndex((s) => s.id === appState.targetSetId);
+        document.getElementById('target-set-label').textContent = tIdx >= 0 ? '대상 세트: #' + (tIdx + 1) : '대상 세트: 없음';
+        document.getElementById('my-rack').innerHTML = human.rack.map(renderTileHTML).join('');
+      }
+
+      const actions = {
+        'go-home': function () {
+          stopTurnTimer();
+          if (appState.lotteryTimer) clearInterval(appState.lotteryTimer);
+          closeModal('modal-standings');
+          switchView('lobby');
+        },
+        'open-rules': function () { openModal('modal-rules'); },
+        'open-profile': function () {
+          const input = document.getElementById('nickname-input');
+          if (input) input.value = appState.profile.nickname;
+          setNickCheckState('verified', '현재 저장된 닉네임입니다.');
+          openModal('modal-profile');
+        },
+        'open-standings': function () {
+          renderStandingsModal();
+          openModal('modal-standings');
+        },
+        'close-modal': function (_e, target) {
+          if (target.dataset.modal) closeModal(target.dataset.modal);
+        },
+        'random-nickname': function () {
+          const input = document.getElementById('nickname-input');
+          if (!input) return;
+          input.value = generateKoreanNickname();
+          setNickCheckState('idle', '중복 확인 필요');
+        },
+        'check-nickname': async function (_e, btn) {
+          const input = document.getElementById('nickname-input');
+          const nick = (input && input.value ? input.value : '').trim();
+          if (!nick) { setNickCheckState('error', '닉네임을 입력해 주세요.'); return; }
+          btn.disabled = true;
+          setNickCheckState('checking', '중복 확인 중...');
+          try {
+            const res = await checkNicknameDuplicate(nick);
+            if (res.available) {
+              appState.nickCheck.checkedValue = nick;
+              setNickCheckState('verified', res.reason);
+            } else {
+              setNickCheckState('error', res.reason);
+            }
+          } catch (_) {
+            setNickCheckState('error', '확인 실패');
+          } finally {
+            btn.disabled = false;
+          }
+        },
+        'save-nickname': async function () {
+          const input = document.getElementById('nickname-input');
+          const nick = (input && input.value ? input.value : '').trim();
+          if (!nick || appState.nickCheck.status !== 'verified' || appState.nickCheck.checkedValue !== nick) {
+            setNickCheckState('idle', '중복 확인 필요');
+            return;
+          }
+          appState.profile.nickname = nick;
+          persistProfile();
+          syncProfileUI();
+          await reserveNicknameInRTDB(nick);
+          closeModal('modal-profile');
+          showToast('닉네임이 변경되었습니다.', 'success');
+        },
+        'select-ai-count': function (_e, target) {
+          const count = Number(target.dataset.count) || 4;
+          appState.aiCount = count;
+          document.querySelectorAll('.ai-count-btn').forEach((b) => {
+            const active = Number(b.dataset.count) === count;
+            b.className = 'ai-count-btn py-2.5 rounded-xl font-black text-sm border transition ' +
+              (active ? 'border-amber-300 bg-amber-400/20 text-amber-200' : 'border-white/20 bg-white/5 text-white hover:bg-white/15');
+          });
+        },
+        'start-ai-game': function () {
+          const meta = [{ name: appState.profile.nickname, isAI: false }];
+          for (let i = 1; i < appState.aiCount; i++) meta.push({ name: 'AI ' + i, isAI: true });
+          startLottery(meta);
+        },
+        'select-online-max-seats': function (_e, target) {
+          const maxSeats = Math.min(4, Math.max(2, Number(target.dataset.maxSeats) || 4));
+          appState.onlineMaxSeats = maxSeats;
+          document.querySelectorAll('.online-seat-btn').forEach((btn) => {
+            const active = Number(btn.dataset.maxSeats) === maxSeats;
+            btn.className = 'online-seat-btn px-2.5 py-1.5 rounded-lg text-xs font-black transition ' +
+              (active ? 'bg-sky-500/30 border border-sky-300/50 text-sky-100' : 'text-white/75 hover:text-white');
+          });
+        },
+        'create-online-room': async function () {
+          const code = 'RK' + randomCode(4);
+          const room = createDefaultRoom(code, appState.onlineMaxSeats);
+          appState.online.lotteryTransitioned = false;
+          appState.online.gameStartedForSeed = null;
+          await persistRoom(room);
+          startRoomSubscription(code);
+          showToast(room.maxSeats + '인 방 ' + code + ' 생성 완료', 'success');
+        },
+        'join-online-room': async function () {
+          const input = document.getElementById('room-code-input');
+          const code = (input && input.value ? input.value : '').trim().toUpperCase();
+          if (!code) { showToast('방 코드를 입력해 주세요.', 'warn'); return; }
+          let room = null;
+          try { room = await rtdbFetch('rooms/' + code, { method: 'GET' }); }
+          catch (_) { room = getLocalRooms()[code] || null; }
+          if (!room) room = createDefaultRoom(code, appState.onlineMaxSeats);
+          const empty = room.seats.find((s) => !s.deviceId && !s.isAI);
+          if (empty && !room.seats.some((s) => s.deviceId === appState.deviceId)) {
+            empty.deviceId = appState.deviceId;
+            empty.name = appState.profile.nickname;
+            empty.aiReplaced = false;
+            empty.ready = false;
+          }
+          appState.online.lotteryTransitioned = false;
+          appState.online.gameStartedForSeed = null;
+          await persistRoom(room);
+          startRoomSubscription(code);
+          showToast('방 ' + code + '에 입장했습니다.', 'success');
+        },
+        'leave-online-room': function () {
+          stopRoomSubscription();
+          appState.online.room = null;
+          appState.online.roomCode = '';
+          appState.online.lotteryTransitioned = false;
+          appState.online.gameStartedForSeed = null;
+          renderRoomUI();
+          showToast('방에서 나갔습니다.', 'info');
+        },
+        'reserve-seat': async function (_e, target) {
+          const room = appState.online.room;
+          if (!room) return;
+          const seat = room.seats[Number(target.dataset.seat)];
+          if (!seat) return;
+          if (seat.deviceId && seat.deviceId !== appState.deviceId) {
+            showToast('이미 예약된 좌석입니다.', 'warn');
+            return;
+          }
+          room.seats.forEach((s) => {
+            if (s.deviceId === appState.deviceId) {
+              s.deviceId = null; s.name = '빈 좌석'; s.ready = false;
+            }
+          });
+          seat.deviceId = appState.deviceId;
+          seat.name = appState.profile.nickname;
+          seat.isAI = false;
+          seat.ready = true;
+          await persistRoom(room);
+        },
+        'toggle-ready': async function () {
+          const room = appState.online.room;
+          if (!room) return;
+          const seat = room.seats.find((s) => s.deviceId === appState.deviceId);
+          if (!seat) return;
+          seat.ready = !seat.ready;
+          await persistRoom(room);
+          showToast(seat.ready ? '준비 완료 상태입니다.' : '대기 상태로 전환되었습니다.', 'info');
+        },
+        'fill-ai-seats': async function () {
+          const room = appState.online.room;
+          if (!room) return;
+          room.seats.forEach((s, i) => {
+            if (!s.deviceId) { s.isAI = true; s.name = 'AI ' + (i + 1); s.ready = true; }
+          });
+          await persistRoom(room);
+        },
+        'start-online-game': async function () {
+          const room = appState.online.room;
+          if (!room) { showToast('먼저 방을 생성하거나 입장하세요.', 'warn'); return; }
+          const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+          const turnOrder = buildSyncedTurnOrder(room.seats, seed);
+          room.status = 'lottery';
+          room.lotterySeed = seed;
+          room.lotteryStartedAt = Date.now();
+          room.turnOrder = turnOrder;
+          appState.online.lotteryTransitioned = false;
+          appState.online.gameStartedForSeed = null;
+          await persistRoom(room);
+          await handleRemoteRoomUpdate(room);
+        },
+        'skip-lottery': async function () {
+          if (appState.lotteryTimer) clearInterval(appState.lotteryTimer);
+          if (appState.lotteryRolls && appState.lotteryRolls.length > 0) {
+            const room = appState.online.room;
+            if (room && room.status === 'lottery' && room.hostId === appState.deviceId) {
+              room.status = 'playing';
+              await persistRoom(room);
+            }
+            if (room && room.lotterySeed) {
+              appState.online.gameStartedForSeed = String(room.lotterySeed);
+            }
+            initGameFromLottery(appState.lotteryRolls);
+          }
+        },
+        'toggle-tile': function (_e, target) {
+          const id = target.dataset.tileId;
+          if (!id) return;
+          if (appState.selectedTileIds.has(id)) appState.selectedTileIds.delete(id);
+          else appState.selectedTileIds.add(id);
+          renderGame();
+        },
+        'select-target-set': function (_e, target) {
+          const id = target.dataset.setId;
+          appState.targetSetId = appState.targetSetId === id ? null : id;
+          renderGame();
+        },
+        'clear-selection': function () { appState.selectedTileIds.clear(); renderGame(); },
+        'sort-color': function () {
+          const g = appState.game;
+          if (!g) return;
+          const h = g.players.find((p) => p.isHuman) || g.players[0];
+          const ord = { R: 0, B: 1, K: 2, O: 3, J: 4 };
+          h.rack.sort((a, b) => (ord[a.color] - ord[b.color]) || (a.number - b.number));
+          renderGame();
+        },
+        'sort-number': function () {
+          const g = appState.game;
+          if (!g) return;
+          const h = g.players.find((p) => p.isHuman) || g.players[0];
+          h.rack.sort((a, b) => (a.number - b.number) || a.color.localeCompare(b.color));
+          renderGame();
+        },
+        'play-selected': function () {
+          const g = appState.game;
+          if (!g || g.finished) return;
+          const cur = g.players[g.turnIndex];
+          if (!cur.isHuman) return showToast('내 턴이 아닙니다.', 'warn');
+          const picked = cur.rack.filter((t) => appState.selectedTileIds.has(t.id));
+          const ev = evaluateSet(picked);
+          if (!ev.valid) return showToast(ev.reason, 'warn');
+          cur.rack = cur.rack.filter((t) => !appState.selectedTileIds.has(t.id));
+          g.tableSets.push({ id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), tiles: picked });
+          picked.forEach((t) => g.currMeldedTileIds.add(t.id));
+          g.turnMeldedPoints += ev.points;
+          g.turnPlayedAny = true;
+          appState.selectedTileIds.clear();
+          renderGame();
+          showToast(ev.points + '점 세트 등록됨 (등록 확정을 누르세요)', 'success');
+        },
+        'add-to-target-set': function () {
+          const g = appState.game;
+          if (!g || g.finished) return;
+          const cur = g.players[g.turnIndex];
+          if (!cur.isHuman) return showToast('내 턴이 아닙니다.', 'warn');
+          if (!cur.hasMelded) return showToast('최초 등록(30점) 전에는 기존 세트와 섞을 수 없습니다.', 'warn');
+          const targetSet = g.tableSets.find((s) => s.id === appState.targetSetId);
+          if (!targetSet) return showToast('대상 세트를 먼저 선택하세요.', 'warn');
+          const picked = cur.rack.filter((t) => appState.selectedTileIds.has(t.id));
+          if (picked.length === 0) return showToast('추가할 타일을 선택하세요.', 'warn');
+          const merged = targetSet.tiles.concat(picked);
+          const ev = evaluateSet(merged);
+          if (!ev.valid) return showToast(ev.reason, 'warn');
+          cur.rack = cur.rack.filter((t) => !appState.selectedTileIds.has(t.id));
+          targetSet.tiles = merged;
+          picked.forEach((t) => g.currMeldedTileIds.add(t.id));
+          g.turnMeldedPoints += ev.points;
+          g.turnPlayedAny = true;
+          appState.selectedTileIds.clear();
+          renderGame();
+          showToast('대상 세트에 타일이 추가되었습니다.', 'success');
+        },
+        'undo-turn': function () {
+          if (!appState.game || appState.game.finished) return;
+          restoreTurnSnapshot();
+          renderGame();
+          showToast('턴 시작 상태로 되돌렸습니다.', 'info');
+        },
+        'draw-or-pass': function () {
+          const g = appState.game;
+          if (!g || g.finished) return;
+          const cur = g.players[g.turnIndex];
+          if (!cur.isHuman) return showToast('내 턴이 아닙니다.', 'warn');
+          if (g.turnPlayedAny) restoreTurnSnapshot();
+          if (g.pouch.length > 0) cur.rack.push(g.pouch.pop());
+          g.consecutivePasses += 1;
+          g.lastTurnSummary = cur.name + ' 드로우';
+          advanceTurn();
+        },
+        'confirm-turn': function () {
+          const g = appState.game;
+          if (!g || g.finished) return;
+          const cur = g.players[g.turnIndex];
+          if (!cur.isHuman) return showToast('내 턴이 아닙니다.', 'warn');
+          if (!g.turnPlayedAny) return showToast('등록한 타일이 없습니다.', 'warn');
+          if (!cur.hasMelded && g.turnMeldedPoints < 30) {
+            return showToast('최초 등록은 30점 이상이어야 합니다. (현재 ' + g.turnMeldedPoints + '점)', 'warn');
+          }
+          cur.hasMelded = true;
+          g.consecutivePasses = 0;
+          g.lastTurnSummary = cur.name + '이(가) ' + g.turnMeldedPoints + '점 등록';
+          advanceTurn();
+        },
+        'surrender-game': async function () {
+          const g = appState.game;
+          if (!g || g.finished) return;
+          const human = g.players.find((p) => p.isHuman && !p.aiReplaced) || g.players[0];
+          human.surrendered = true;
+          if (g.players.length === 2) {
+            const alive = g.players.filter((p) => !p.surrendered);
+            finishGame(alive[0] ? alive[0].id : human.id, '상대 기권 승리', false, alive);
+            return;
+          }
+          const baseName = human.name.replace(' [AI 대체]', '');
+          human.name = baseName + ' [AI 대체]';
+          human.isAI = true;
+          human.isHuman = false;
+          human.aiReplaced = true;
+          g.lastTurnSummary = baseName + ' 기권(200점) → AI 대체 진행';
+          showToast(baseName + ' 기권(200점) — 좌석이 AI로 대체되었습니다.', 'warn');
+
+          const room = appState.online.room;
+          if (room) {
+            const seat = room.seats.find((s) => (human.deviceId && s.deviceId === human.deviceId) || s.index === human.seatIndex);
+            if (seat) {
+              seat.isAI = true; seat.aiReplaced = true; seat.ready = true; seat.name = human.name;
+              if (Array.isArray(room.turnOrder)) {
+                const slot = room.turnOrder.find((t) => t.seatIndex === seat.index);
+                if (slot) {
+                  slot.isAI = true;
+                  slot.aiReplaced = true;
+                  slot.name = human.name;
+                }
+              }
+              await persistRoom(room);
+            }
+          }
+          renderGame();
+          if (g.turnIndex === g.players.indexOf(human)) maybeRunAITurn();
+        }
+      };
+
+      function bindEvents() {
+        document.addEventListener('click', (event) => {
+          try {
+            const target = event.target.closest('[data-action]');
+            if (!target) return;
+            if (target.disabled || target.getAttribute('aria-disabled') === 'true') return;
+            const actionName = target.dataset.action;
+            const fn = actions[actionName];
+            if (typeof fn === 'function') fn(event, target);
+          } catch (err) {
+            showToast('동작 오류: ' + (err && err.message ? err.message : err), 'error');
+          }
+        });
+
+        const nickInput = document.getElementById('nickname-input');
+        if (nickInput) {
+          nickInput.addEventListener('input', () => {
+            const val = nickInput.value.trim();
+            if (!val) setNickCheckState('error', '닉네임을 입력해 주세요.');
+            else if (val !== appState.nickCheck.checkedValue) setNickCheckState('idle', '중복 확인 필요');
+          });
+        }
+
+        window.addEventListener('error', (e) => showToast('오류: ' + (e.message || '알 수 없는 오류'), 'error'));
+        window.addEventListener('unhandledrejection', (e) => {
+          const r = e.reason && e.reason.message ? e.reason.message : e.reason;
+          showToast('비동기 오류: ' + (r || '오류'), 'error');
+        });
+      }
+
+      function boot() {
+        if (window.__RK_BOOTED__) return;
+        window.__RK_BOOTED__ = true;
+        initAccount();
+        renderRoomUI();
+        bindEvents();
+        switchView('lobby');
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+      } else {
+        boot();
+      }
+    })();
+  </script>
+</body>
+</html>
